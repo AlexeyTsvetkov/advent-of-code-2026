@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Advent of Code 2026 helper.
+#   ./aoc task NN   open the puzzle, create NN/ and copy ~/Downloads/aocNN.txt to NN/input.txt
+#   ./aoc run NN    run NN/solution.py
+#   ./aoc check NN  copy NN/output.txt to the clipboard
+set -euo pipefail
+
+YEAR=2026
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+
+usage() {
+  echo "usage: $0 {task|run|check} DAY" >&2
+  exit 1
+}
+
+[[ $# -eq 2 ]] || usage
+[[ $2 =~ ^[0-9]+$ ]] || usage
+num=$((10#$2))
+day=$(printf '%02d' "$num")
+dir="$ROOT/$day"
+
+case "$1" in
+  task)
+    open "https://adventofcode.com/$YEAR/day/$num"
+    mkdir -p "$dir"
+    if [[ ! -f "$dir/solution.py" ]]; then
+      cat > "$dir/solution.py" <<'PY'
+from pathlib import Path
+
+DIR = Path(__file__).parent
+
+
+def solve(data: str) -> str:
+    return ""
+
+
+if __name__ == "__main__":
+    data = (DIR / "input.txt").read_text()
+    (DIR / "output.txt").write_text(str(solve(data)))
+PY
+      echo "Created $day/solution.py"
+    fi
+    [[ -f "$dir/output.txt" ]] || : > "$dir/output.txt"
+    if [[ ! -f "$dir/input.txt" ]]; then
+      src="$HOME/Downloads/aoc$day.txt"
+      if [[ ! -f "$src" ]]; then
+        echo "error: $src not found. Download the input and run '$0 task $day' again." >&2
+        exit 1
+      fi
+      cp "$src" "$dir/input.txt"
+      echo "Copied $src to $day/input.txt"
+    fi
+    ;;
+  run)
+    [[ -f "$dir/solution.py" ]] || { echo "error: $day/solution.py not found. Run '$0 task $day' first." >&2; exit 1; }
+    [[ -f "$dir/input.txt" ]] || { echo "error: $day/input.txt not found. Run '$0 task $day' first." >&2; exit 1; }
+    python3 "$dir/solution.py"
+    cat "$dir/output.txt"; echo
+    ;;
+  check)
+    [[ -s "$dir/output.txt" ]] || { echo "error: $day/output.txt is missing or empty." >&2; exit 1; }
+    printf '%s' "$(cat "$dir/output.txt")" | pbcopy
+    echo "Copied $day/output.txt to the clipboard: $(cat "$dir/output.txt")"
+    ;;
+  *)
+    usage
+    ;;
+esac
